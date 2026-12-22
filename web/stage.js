@@ -3,7 +3,7 @@ const SLIDES = [];
 const slide = (id, def) => SLIDES.push({ id, ...def });
 const Stage = (() => {
   const $ = (id) => document.getElementById(id), box = $('story'), cloth = new Cloth($('cloth')), needle = $('needle'), seam = $('seam');
-  let list = [], at = -1, cur = null, old = null, front = null, dirty = true, open = true, poke = [0, 0, 0], want = 0, locked = false;
+  let list = [], at = -1, cur = null, old = null, front = null, dirty = true, open = true, poke = [0, 0, 0], want = 0, locked = false, felt = '';
   const anims = new Set();
   const wake = () => { dirty = true; };
   // Runs fn(0..1); a slide's animations end with it.
@@ -32,7 +32,7 @@ const Stage = (() => {
   function go(n, { quick = false } = {}) {
     n = clamp(n, 0, list.length - 1); if (n === at) return; want = n; if (locked) return; const back = n < at, { h } = bounds(); tip();
     old?.root.remove(); old = cur; if (old) { old.leave?.(); for (const a of anims) if (a.owner === old) anims.delete(a); }
-    at = n; cur = make(list[n]); layout(cur); marks(); setHash('#' + list[n].id);
+    at = n; cur = make(list[n]); layout(cur); marks(); setHash('#' + list[n].id); Sound.go(list[n].id);
     const finish = () => { front = null; locked = false; old?.root.remove(); old = null; cur.root.style.clipPath = ''; needle.style.visibility = 'hidden'; wake(); if (want !== at) go(want); };
     if (!old || quick || CALM) { finish(); enter(cur); return; }
     locked = true; drawNeedle(cur); needle.style.visibility = 'visible'; let begun = false;
@@ -51,13 +51,13 @@ const Stage = (() => {
   function start() {
     list = SLIDES.filter((s) => !R.skip.includes(s.id) && (!s.when || s.when())); seam.replaceChildren(...list.map((s, i) => el('button', { type: 'button', 'aria-label': s.name, onclick: () => go(i) })));
     $('next').onclick = () => go(want + 1); $('prev').onclick = () => go(want - 1); new ResizeObserver(resize).observe(box); resize();
-    const move = (e) => { if (locked || !cur || e.target.closest?.('#steer,#seam')) return tip(); poke = [e.clientX, e.clientY, cur.def.poke ?? 0]; if (cur.def.poke) wake(); const r = cur.hover?.(e.clientX, e.clientY, e); r ? tip(e.clientX, e.clientY, r) : tip(); };
+    const move = (e) => { if (locked || !cur || e.target.closest?.('#steer,#seam')) return tip(); poke = [e.clientX, e.clientY, cur.def.poke ?? 0]; if (cur.def.poke) wake(); const r = cur.hover?.(e.clientX, e.clientY, e); r ? tip(e.clientX, e.clientY, r) : tip(); const k = r ? r.join() : ''; if (k && k !== felt) Sound.touch(e.clientX); felt = k; };
     box.addEventListener('pointermove', move); box.addEventListener('pointerleave', () => { poke = [0, 0, 0]; cur?.hover?.(-1e4, -1e4); tip(); wake(); });
     let down = null; box.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; if (e.pointerType !== 'mouse') move(e); });
     box.addEventListener('pointerup', (e) => { if (!down) return; const dx = e.clientX - down[0], dy = e.clientY - down[1], quick = performance.now() - down[2] < 600; down = null; if (e.pointerType !== 'mouse' && quick && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6 && !cur?.def.drags) go(want + (dx < 0 ? 1 : -1)); else if (Math.hypot(dx, dy) < 6) { if (at === 0 && !e.target.closest('button')) go(1); else cur?.tap?.(e.clientX, e.clientY, e); } });
     let rest = 0; box.addEventListener('wheel', (e) => { if (FRAMED) return; if (cur?.wheel?.(e)) return; const now = performance.now(); if (now - rest < 900 || Math.abs(e.deltaY) < 12) return; rest = now; go(want + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
     addEventListener('keydown', (e) => { if (!open || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); go(want + 1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(want - 1); } else if (e.key === 'Home') go(0); else if (e.key === 'End') go(list.length - 1); });
-    requestAnimationFrame(frame); go(Math.max(0, list.findIndex((s) => '#' + s.id === location.hash)), { quick: true });
+    Sound.start(); requestAnimationFrame(frame); go(Math.max(0, list.findIndex((s) => '#' + s.id === location.hash)), { quick: true });
   }
   return { start, go, wake, cloth, get current() { return cur; }, get list() { return list; }, show(v) { open = v; box.hidden = !v; if (v) resize(); }, get busy() { return anims.size > 0 || locked; } };
 })();

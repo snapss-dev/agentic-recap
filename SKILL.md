@@ -72,7 +72,7 @@ Open the page and look at every slide, on a wide window and a phone-sized one. A
 node bin/recap.mjs --reuse --share --video
 ```
 
-This writes two vertical videos (1080 × 1920, just under a minute, silent): `recap.mp4` with their titles, for themselves, and `recap-share.mp4` without, for posting. Each takes about a minute to film in a hidden browser. It needs Chrome, Edge or Chromium, and ffmpeg. If ffmpeg is missing, ask before you install it. `CHROME_PATH` and `FFMPEG_PATH` point at unusual places.
+This writes two vertical videos (1080 × 1920, just under a minute, with sound): `recap.mp4` with their titles, for themselves, and `recap-share.mp4` without, for posting. Each takes about a minute to film in a hidden browser. It needs Chrome, Edge or Chromium, and ffmpeg. The sound is made here from how busy their days were, so there is nothing to choose or download; add `--silent` if they want to put their own song on it. If ffmpeg is missing, ask before you install it. `CHROME_PATH` and `FFMPEG_PATH` point at unusual places.
 
 Look at some frames before you hand it over, for example `ffmpeg -i out/recap.mp4 -vf "fps=1/2,scale=240:-1,tile=8x4" -frames:v 1 frames.png`.
 

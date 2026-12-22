@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
-const SCRIPTS = ['glyphs.js', 'cloth.js', 'yarn.js', 'stage.js', 'slides.js', 'sweater.js', 'workroom.js', 'main.js'];
+const SCRIPTS = ['glyphs.js', 'cloth.js', 'yarn.js', 'sound.js', 'stage.js', 'slides.js', 'sweater.js', 'workroom.js', 'main.js'];
 export function render(recap) {
   const read = (f) => fs.readFileSync(path.join(WEB, f), 'utf8'), font = fs.readFileSync(path.join(WEB, 'fonts/FamiljenGrotesk.woff2')).toString('base64');
   const data = JSON.stringify(recap).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');

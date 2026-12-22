@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { demoYear } from '../src/demo.mjs';
 import { inline } from '../src/render.mjs';
 import { build, range, midnight, Friendly } from '../src/run.mjs';
@@ -38,4 +41,13 @@ test('years, stretches and time zones', () => {
   const now = Date.UTC(2027, 0, 9, 12), a = range({ tz, now }); assert.equal(new Date(a.since).toISOString(), '2026-01-01T05:00:00.000Z'); assert.equal(new Date(a.until).toISOString(), '2027-01-01T05:00:00.000Z');
   assert.equal(new Date(midnight('2026-07-01', 'Asia/Kolkata')).toISOString(), '2026-06-30T18:30:00.000Z'); assert.equal(new Date(midnight('2026-03-29', 'Pacific/Auckland')).toISOString(), '2026-03-28T11:00:00.000Z');
   const b = range({ since: '2026-05-01', until: '2026-05-31', tz: 'UTC', now }); assert.equal((b.until - b.since) / 864e5, 31); assert.throws(() => range({ since: 'May', tz, now }), Friendly); assert.throws(() => range({ since: '2027-03-01', tz, now }), Friendly);
+});
+
+test('the sound needs no files, plays the same tune every time, and knows every slide', () => {
+  const d = demoYear({ days: 40 }), r = dataOf(make(d.raw, d).page), here = path.dirname(fileURLToPath(import.meta.url)), web = (f) => fs.readFileSync(path.join(here, '../web', f), 'utf8'), src = web('sound.js'); assert.ok(!/\.(?:mp3|wav|ogg|m4a)|new Audio\(|decodeAudioData|Math\.random|Date\.now/.test(src));
+  const load = (R) => vm.runInNewContext(`const R = ${JSON.stringify(R)}, CALM = false, FILM = true, Q = R.totals; const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sumOf = (a) => a.reduce((n, x) => n + x, 0), hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };\n${src}\nSound`, {}), a = load(r), plain = (v) => JSON.parse(JSON.stringify(v));
+  for (const id of [...(web('slides.js') + web('sweater.js')).matchAll(/^slide\('(\w+)'/gm)].map((m) => m[1])) assert.ok(a.CUES[id], `${id} makes no sound`); assert.ok(Object.keys(a.CUES).length >= 19);
+  assert.deepEqual(plain(a.tune(120)), plain(load(r).tune(120))); const whole = plain(a.tune()); assert.ok(whole.length <= r.D.length); for (const n of whole) if (n) assert.ok(n.at >= 0 && n.at <= 9);
+  const gap = plain(load({ ...r, D: [...r.D, ...Array(90).fill({ ...r.D[0], ms: 0, msg: 0 }), ...r.D] }).tune()); assert.ok(gap.length <= 2 * whole.length + 3, 'a long break is cut short'); assert.ok(load({ ...r, D: [] }).tune().length === 1);
+  for (const D of [[], r.D.slice(0, 1), r.D.map((x) => ({ ...x, ms: 0, msg: 0 })), r.D.map((x) => ({ ...x, ms: 5, msg: 1 }))]) for (const n of [1, 7, 150]) assert.equal(load({ ...r, D }).tune(n).length, n);
 });

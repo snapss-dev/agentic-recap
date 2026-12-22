@@ -52,6 +52,9 @@ async function open(exe) {
     async close() { await Promise.race([send('Browser.close').catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]); try { s.close(); } catch {} gone(); process.removeListener('exit', gone); await new Promise((ok) => setTimeout(ok, 200)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} } };
 }
 
+// A busy computer sometimes refuses a picture. Our clock stands still meanwhile, so asking again gives the same one.
+const photo = async (b, tries = 5) => { for (;;) try { return Buffer.from((await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 94, optimizeForSpeed: true })).data, 'base64'); } catch (e) { if (!--tries) throw e; await new Promise((ok) => setTimeout(ok, 300)); } };
+
 const BT709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
 function encoder(ffmpeg, file) {
   const p = spawn(ffmpeg, ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-vf', `scale=${W * SCALE}:${H * SCALE}:in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '14M', '-bufsize', '20M', ...BT709, file], { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -59,7 +62,14 @@ function encoder(ffmpeg, file) {
   return { add: (b) => p.stdin.write(b) || new Promise((ok) => { free = ok; p.stdin.once('drain', ok); }), end() { p.stdin.end(); return done; } };
 }
 
-export async function film(page, out, { log = () => {}, workers = Math.max(1, Math.min(3, os.cpus().length >> 2)) } = {}) {
+// The page makes its own sound (web/sound.js). Fetch it as raw samples, and set it as loud as phones expect: -14 LUFS, peaks under -1 dB.
+async function soundtrack(b, plan, ffmpeg, tmp) {
+  const raw = path.join(tmp, 'sound.pcm'), size = await b.run(`Sound.film(${JSON.stringify(plan)}, ${FPS})`), f = fs.openSync(raw, 'w'); for (let i = 0; i < size; i += 3e6) fs.writeSync(f, Buffer.from(await b.run(`Sound.part(${i}, ${i + 3e6})`), 'base64')); fs.closeSync(f);
+  const input = ['-f', 's16le', '-ar', '48000', '-ac', '2', '-i', raw], heard = spawnSync(ffmpeg, ['-hide_banner', '-nostats', ...input, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr ?? '', loud = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(heard)?.[1]);
+  if (!(loud > -70)) throw new Error('The sound came out empty.'); return [...input, '-af', `volume=${(-14 - loud).toFixed(2)}dB,alimiter=limit=0.77:level=0:attack=3:release=60`];
+}
+
+export async function film(page, out, { log = () => {}, silent = false, workers = Math.max(1, Math.min(3, os.cpus().length >> 2)) } = {}) {
   const exe = findBrowser(), ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
   if (!exe) throw new Friendly('The video needs Chrome, Edge or Chromium. If yours lives somewhere unusual, set CHROME_PATH.');
   if (spawnSync(ffmpeg, ['-version'], { stdio: 'ignore' }).status !== 0) throw new Friendly('The video needs ffmpeg.\n  Windows: winget install Gyan.FFmpeg\n  Mac: brew install ffmpeg\n  Linux: your package manager has it');
@@ -67,18 +77,19 @@ export async function film(page, out, { log = () => {}, workers = Math.max(1, Ma
   try {
     const first = await open(exe); all.push(first); await first.go(url); const [ids, wish] = await first.run('[Stage.list.map((s) => s.id), R.film]'), plan = schedule(ids, wish), queue = plan.map((s, i) => ({ ...s, i }));
     if (!plan.length) throw new Friendly('There is no slide to film.');
+    const sound = silent ? ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo'] : await soundtrack(first, plan, ffmpeg, tmp); if (first.errors.length) throw new Error(`The sound failed: ${first.errors[0]}`);
     const work = async (b) => {
       for (let s; (s = queue.shift());) {
         const before = plan[s.i - 1]; await b.go(url + '#' + (before ?? s).id);
         // Bring the slide before this one to its last moment, then let the needle pass.
         if (before) await b.run(`for (let i = 1; i <= ${before.frames + 20}; i++) __shot(${JSON.stringify(before.id)}, i * ${dt}, ${dt}); Stage.go(${ids.indexOf(s.id)})`); else await b.run(`for (let i = 0; i < 42; i++) __film.step(${dt})`); // open half knitted: the first frame is the thumbnail
-        const e = encoder(ffmpeg, path.join(tmp, `${s.i}.mp4`)); let shot = null; for (let i = 1; i <= s.frames; i++) { const moved = await b.run(`__shot(${JSON.stringify(s.id)}, ${i * dt}, ${dt})`); if (moved || !shot) shot = Buffer.from((await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 94, optimizeForSpeed: true })).data, 'base64'); await e.add(shot); }
+        const e = encoder(ffmpeg, path.join(tmp, `${s.i}.mp4`)); let shot = null; for (let i = 1; i <= s.frames; i++) { const moved = await b.run(`__shot(${JSON.stringify(s.id)}, ${i * dt}, ${dt})`); if (moved || !shot) shot = await photo(b); await e.add(shot); }
         await e.end(); log(`  ${s.id}`); if (b.errors.length) throw new Error(`The page failed on "${s.id}": ${b.errors[0]}`);
       }
     };
     const more = Array.from({ length: Math.min(workers, plan.length) - 1 }, async () => { const b = await open(exe); all.push(b); return work(b); }); await Promise.all([work(first), ...more]);
     const list = path.join(tmp, 'list.txt'); fs.writeFileSync(list, plan.map((_, i) => `file '${i}.mp4'`).join('\n'));
-    const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(-400)}`);
+    const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, ...sound, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', silent ? '64k' : '192k', '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(-400)}`);
     log(`  ${(plan.reduce((a, s) => a + s.frames, 0) / FPS).toFixed(1)}s of video in ${((Date.now() - began) / 1000).toFixed(0)}s, ${(fs.statSync(out).size / 1e6).toFixed(0)} MB`); return out;
   } finally { await Promise.all(all.map((b) => b.close())); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} } // a leftover temp file must not hide what went wrong
 }

@@ -23,6 +23,7 @@ node bin/recap.mjs --demo --open
 | `src/story.mjs`, `persona.mjs`, `words.mjs` | picks what is shown, applies `story.json`, strips the share version |
 | `src/demo.mjs` | the made-up year |
 | `src/film.mjs` | the video: steps the page's clock frame by frame in a hidden browser, and pipes the pictures to ffmpeg |
+| `web/sound.js` | every sound, made on the spot with Web Audio: the instruments, the tune, what each slide sounds like |
 | `web/` | the page. `cloth.js` draws knitting in WebGL, `stage.js` runs the slides, `slides.js` and `sweater.js` hold them, `workroom.js` is the data room |
 
 ## Rules
@@ -48,6 +49,10 @@ Add `src/sources/<id>.mjs` and put it in `SOURCES` in `index.mjs`. It exports:
 
 The page knows it is being filmed: `FILM` in the code, `html.film` in the styles. Hide controls there, wrap hints like “drag to move” in `asks()`, and keep text out of the top and bottom 84 px, where apps put their buttons. Take time from `performance.now()` and `requestAnimationFrame` only, or the video will not see it move. How long a slide stays is in `PLAN`; what happens while it is up is in `BEATS`.
 
+## The sound
+
+No audio files. `CUES` in `web/sound.js` has one function per slide. It gets the moment the slide starts to show, and places sounds at the moments things land on screen; `when.inOut` and `when.out` give the time an eased animation reaches a point. Change a slide's timing and you must change its cue. `LEVEL` says how much of the band plays. The page and the video use the same functions, so nothing may depend on `Math.random` or the clock. Everything stays in D major pentatonic, so any two sounds fit together. In the video, `soundtrack()` in `src/film.mjs` sets it to -14 LUFS.
+
 ## Adding a slide
 
-Call `slide('id', { name, ground, loop, when, number, build(s) })` in `web/slides.js`. `when` decides if there is enough data. `build` returns any of `layout`, `draw`, `enter`, `hover`, `tap`. Must work with `CALM` (no motion). Then add the id to the list in `SKILL.md`, and to `PLAN` if it belongs in the video.
+Call `slide('id', { name, ground, loop, when, number, build(s) })` in `web/slides.js`. `when` decides if there is enough data. `build` returns any of `layout`, `draw`, `enter`, `hover`, `tap`. Must work with `CALM` (no motion). Then give it a cue in `web/sound.js`, add the id to the list in `SKILL.md`, and to `PLAN` if it belongs in the video.

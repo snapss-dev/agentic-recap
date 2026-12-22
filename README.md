@@ -18,6 +18,8 @@ It also makes a vertical 9:16 video, just under a minute long, ready for your ph
 
 ![Frames from the video](docs/video.jpg)
 
+Both have sound. The tune is your year, one note a day, higher when more happened, with needles, wood and yarn on top. On the page it starts with your first tap, and the speaker button turns it off. Long breaks are cut short, and in the video the whole year is squeezed into the minute.
+
 ## Make yours
 
 Paste this to your agent:
@@ -34,7 +36,7 @@ cd agentic-recap
 node bin/recap.mjs --open
 ```
 
-`--video` films it too, as a 1080 × 1920 MP4. That needs Chrome or Edge, and [ffmpeg](https://ffmpeg.org). The video is silent, so you can add a song where you post it.
+`--video` films it too, as a 1080 × 1920 MP4. That needs Chrome or Edge, and [ffmpeg](https://ffmpeg.org). The video has the same sound as the page. Add `--silent` if you would rather put your own song on it.
 
 `--demo` shows a made-up year first. `--help` lists everything else.
 

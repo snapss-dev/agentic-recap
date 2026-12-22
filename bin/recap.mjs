@@ -12,7 +12,8 @@ Reads T3 Code, Claude Code, Codex, Cursor, Antigravity and OpenCode, whichever a
   --since 2026-03-01 --until ...     or any stretch of days
   --name Robin                       a name for the cover
   --share                            also write recap-share.html: no titles, project names or quotes
-  --video                            also film it: recap.mp4, vertical 9:16, under a minute
+  --video                            also film it: recap.mp4, vertical 9:16, under a minute, with sound
+  --silent                           no sound in the video, if you want your own song
   --reuse                            skip reading, use the last run's data
   --story file.json                  names, lines and private words (default: out/story.json)
   --apps t3,codex                    only these apps: t3, claude, codex, cursor, antigravity, opencode
@@ -30,7 +31,7 @@ const emit = process.emitWarning; process.emitWarning = (w, ...a) => (/SQLite/i.
 
 let o;
 const text = { type: 'string' }, flag = { type: 'boolean' };
-try { o = parseArgs({ options: { year: text, since: text, until: text, apps: text, tz: text, home: text, db: text, story: text, name: text, out: text, share: flag, video: flag, demo: flag, reuse: flag, open: flag, help: { ...flag, short: 'h' } } }).values; } catch (e) { console.error(`${e.message}\n\n${HELP}`); process.exit(1); }
+try { o = parseArgs({ options: { year: text, since: text, until: text, apps: text, tz: text, home: text, db: text, story: text, name: text, out: text, share: flag, video: flag, silent: flag, demo: flag, reuse: flag, open: flag, help: { ...flag, short: 'h' } } }).values; } catch (e) { console.error(`${e.message}\n\n${HELP}`); process.exit(1); }
 if (o.help) { console.log(HELP); process.exit(0); }
 
 const { recap, Friendly } = await import('../src/run.mjs');

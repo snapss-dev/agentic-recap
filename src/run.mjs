@@ -92,6 +92,6 @@ export async function recap(o) {
   if (o.name) story = { ...story, name: o.name };
   log('Counting'); const made = build({ ...got, ...when, tz: zone, story, share: o.share, demo: o.demo, log }), files = { page: path.join(out, 'recap.html'), inline: path.join(out, 'recap-inline.html'), facts: path.join(out, 'facts.md') };
   fs.writeFileSync(files.page, made.page); fs.writeFileSync(files.inline, inline(made.page)); fs.writeFileSync(files.facts, made.digest); if (made.sharePage) fs.writeFileSync((files.share = path.join(out, 'recap-share.html')), made.sharePage);
-  if (o.video) { const { film } = await import('./film.mjs'); log('Filming'); files.video = await film(files.page, path.join(out, 'recap.mp4'), { log }); if (files.share) files.shareVideo = await film(files.share, path.join(out, 'recap-share.mp4'), { log }); }
+  if (o.video) { const { film } = await import('./film.mjs'); log('Filming'); files.video = await film(files.page, path.join(out, 'recap.mp4'), { log, silent: o.silent }); if (files.share) files.shareVideo = await film(files.share, path.join(out, 'recap-share.mp4'), { log, silent: o.silent }); }
   return { ...made, files, out, storyFile: path.join(out, 'story.json'), hasStory: !!story && !o.demo };
 }

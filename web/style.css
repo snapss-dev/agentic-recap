@@ -52,7 +52,8 @@ button{cursor:pointer}
 #steer{position:absolute;right:clamp(14px,4.5vw,76px);left:clamp(14px,4.5vw,76px);bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:10px;z-index:5;justify-content:flex-end;pointer-events:none}
 #steer button{pointer-events:auto;border:0;height:48px;min-width:48px;border-radius:24px;background:#f6f4ef;color:#191a2b;font-weight:700;font-size:1.15rem;box-shadow:0 2px 8px #0005}
 #steer #next{min-width:76px}
-#steer #skip{margin-right:auto;background:#0b0c18cc;color:#f6f4ef;font-size:.95rem;font-weight:600;padding:0 18px}
+#steer #sound{margin-right:auto;padding:0;display:grid;place-items:center;background:#0b0c18cc;color:#f6f4ef}#sound[aria-pressed=true] .no,#sound[aria-pressed=false] .yes{display:none}
+#steer #skip{background:#0b0c18cc;color:#f6f4ef;font-size:.95rem;font-weight:600;padding:0 18px}
 #steer button:hover{transform:translateY(-1px)}
 #steer button[disabled]{visibility:hidden}
 #tip{position:fixed;z-index:50;left:0;top:0;max-width:min(330px,calc(100vw - 24px));background:#fffdfa;color:#191a2b;padding:10px 13px 11px;border-radius:4px;box-shadow:0 6px 24px #0007;pointer-events:none;font-size:.9rem;line-height:1.3}
