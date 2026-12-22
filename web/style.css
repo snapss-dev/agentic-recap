@@ -156,4 +156,11 @@ html.calm .rise,html.calm .in .rise{transition:none;transform:none}html.calm .in
 .kids div{display:grid;grid-template-columns:minmax(0,1fr) 66px 74px;gap:12px}.kids div>*:not(:first-child){text-align:right}
 .how{columns:2 320px;column-gap:34px;color:var(--soft);font-size:.97rem}.how p{margin:0 0 .8em;break-inside:avoid}
 @media (max-width:860px){.bench{grid-template-columns:minmax(0,1fr)}.bench>section,.bench>section.third{grid-column:1/-1}.tools select{flex:1 1 40%}.tools{position:static}}
+/* ---- video ---- */
+html.film #seam,html.film #steer,html.film .chips,html.film .go,html.film input{display:none!important}
+html.film .tall .slide:not(.full){padding:84px 24px 84px}
+html.film .say p{text-wrap:balance}
+html.film .poms{display:none}
+html.film .card{left:0;right:0;bottom:0;width:auto;font-size:.86rem;padding:14px 20px}
+html.film .card table{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
 @media print{#story,#steer{display:none}}

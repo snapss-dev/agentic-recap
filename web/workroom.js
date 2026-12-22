@@ -36,7 +36,7 @@ const Workroom = (() => {
     let timer; const search = el('input', { type: 'search', placeholder: 'Search every thread', 'aria-label': 'Search every thread', oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { S.q = e.target.value.trim().toLowerCase(); refresh(); }, 160); } });
     const date = (k, name) => el('input', { type: 'date', 'aria-label': name, value: S[k], min: R.from, max: R.to, style: 'flex:0 1 150px', onchange: (e) => { S[k] = e.target.value || (k === 'from' ? R.from : R.to); refresh(); } });
     sumBox = el('div', { class: 'sum' }); count = el('p', { class: 'note' }); const bench = el('div', { class: 'bench' });
-    root.append(el('header', {}, el('h1', { text: `All the threads of ${R.year}` }), el('button', { class: 'btn', type: 'button', text: 'Back to the story', onclick: () => { openWorkroom(false); history.replaceState(null, '', '#' + (Stage.current?.def.id ?? '')); } })),
+    root.append(el('header', {}, el('h1', { text: `All the threads of ${R.year}` }), el('button', { class: 'btn', type: 'button', text: 'Back to the story', onclick: () => { openWorkroom(false); setHash('#' + (Stage.current?.def.id ?? '')); } })),
       el('div', { class: 'tools' }, search, field('j', 'Project', ['', 'All projects'], ...R.projects.map((p, i) => [String(i), p.title])), field('m', 'Model', ['', 'All models'], ...R.models.map((m, i) => [String(i), m.name])), field('who', 'Who started it', ['', 'Yours and subagents'], ['you', 'Started by you'], ['sub', 'Subagents only']), date('from', 'From'), date('to', 'To')), sumBox, bench);
 
     bench.append(chart('wide-row', 'Day by day', 290, {

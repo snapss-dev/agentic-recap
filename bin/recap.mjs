@@ -11,6 +11,7 @@ const HELP = `t3code-recap: your year in T3 Code, knitted from your own data.
   --since 2026-03-01 --until ...     or any stretch of days
   --name Robin                       a name for the cover
   --share                            also write recap-share.html: no titles, project names or quotes
+  --video                            also film it: recap.mp4, vertical 9:16, under a minute
   --reuse                            skip reading the database, use the last run's data
   --story file.json                  names, lines and private words (default: out/story.json)
   --home <folder>                    T3 Code's folder (default: ~/.t3 or T3CODE_HOME)
@@ -27,7 +28,7 @@ const emit = process.emitWarning; process.emitWarning = (w, ...a) => (/SQLite/i.
 
 let o;
 const text = { type: 'string' }, flag = { type: 'boolean' };
-try { o = parseArgs({ options: { year: text, since: text, until: text, tz: text, home: text, db: text, story: text, name: text, out: text, share: flag, demo: flag, reuse: flag, open: flag, help: { ...flag, short: 'h' } } }).values; } catch (e) { console.error(`${e.message}\n\n${HELP}`); process.exit(1); }
+try { o = parseArgs({ options: { year: text, since: text, until: text, tz: text, home: text, db: text, story: text, name: text, out: text, share: flag, video: flag, demo: flag, reuse: flag, open: flag, help: { ...flag, short: 'h' } } }).values; } catch (e) { console.error(`${e.message}\n\n${HELP}`); process.exit(1); }
 if (o.help) { console.log(HELP); process.exit(0); }
 
 const { recap, Friendly } = await import('../src/run.mjs');
@@ -35,6 +36,8 @@ try {
   const t = Date.now(), r = await recap({ ...o, log: (s) => console.log(s) });
   console.log(`\nDone in ${((Date.now() - t) / 1000).toFixed(0)}s\n  ${r.files.page}   the recap${o.demo ? ' (made-up data)' : ' (private: it shows your thread titles and costs)'}`);
   if (r.files.share) console.log(`  ${r.files.share}   safe to pass on`);
+  if (r.files.video) console.log(`  ${r.files.video}   the video${r.files.shareVideo || o.demo ? '' : ' (private too; add --share for one without titles)'}`);
+  if (r.files.shareVideo) console.log(`  ${r.files.shareVideo}   the video, safe to pass on`);
   console.log(`  ${r.files.facts}   the numbers as text, for your agent`);
   if (!o.demo && !r.hasStory) console.log(`\nTo make it yours, have your agent read SKILL.md, write ${r.storyFile} and run this again with --reuse.`);
   if (o.open) { const [c, a] = process.platform === 'win32' ? ['explorer.exe', [r.files.page]] : process.platform === 'darwin' ? ['open', [r.files.page]] : ['xdg-open', [r.files.page]]; spawn(c, a, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }

@@ -7,6 +7,7 @@ import { modelName } from '../src/models.mjs';
 import { loadRates, price } from '../src/pricing.mjs';
 import { sweep, gini, correlate } from '../src/stats.mjs';
 import { ROOT } from '../src/run.mjs';
+import { PLAN, schedule } from '../src/film.mjs';
 
 test('quotes with secrets or addresses are never shown', () => {
   for (const t of ['my key is sk-ant-REDACTED', 'mail robin@example.com', 'look at https://example.com/x', 'the password is swordfish', 'in C:\\Users\\robin\\x', 'open /home/robin/notes', 'call +1 415 555 0100', 'token ghp_abcdefghijklmnop', '0x52908400098527886E0F7030069857D2E4169EE7', 'server 10.0.0.12']) assert.equal(safe(t), false, t);
@@ -20,3 +21,9 @@ test('prices', () => {
   assert.equal(price(rate('local/qwen4'), { fresh: 1e6, cached: 0, write: 0, output: 1e6 }).total, 0); assert.equal(rate('mystery-9'), null); for (const m of ['claude-opus-5-6', 'gpt-6-luna', 'gemini-4-neon', 'claude-haiku-5-5']) assert.ok(rate(m), m);
 });
 test('statistics', () => { const s = sweep([[0, 10], [5, 15], [5, 8], [20, 30]]); assert.equal(s.peak, 3); assert.equal(s.peakAt, 5); assert.equal(s.busy, 25); assert.equal(gini([1, 1, 1, 1]), 0); assert.ok(gini([0.001, 0.001, 0.001, 100]) > 0.7); assert.equal(correlate([[1, 2], [2, 4], [3, 9]]), 1); });
+test('the video fits in a minute and keeps its order', () => {
+  const all = Object.keys(PLAN), secs = (l) => l.reduce((a, s) => a + s.frames, 0) / 30, ids = (l) => l.map((s) => s.id);
+  const full = schedule(all); assert.ok(secs(full) <= 59.8 && secs(full) > 45, String(secs(full))); assert.equal(full[0].id, 'cover'); assert.equal(full.at(-1).id, 'sweater'); assert.deepEqual(ids(full), all.filter((id) => ids(full).includes(id)));
+  assert.deepEqual(ids(schedule(all, ['sweater', 'poms', 'nope', 'cover'])), ['cover', 'poms', 'sweater']); assert.ok(secs(schedule(all, all)) <= 59.8); assert.deepEqual(schedule(all, []), []);
+  assert.ok(ids(schedule(['cover', 'knots', 'sweater'])).includes('knots')); // spare slides stay when there is room
+});

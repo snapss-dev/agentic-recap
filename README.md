@@ -12,6 +12,10 @@ Behind the story is a data room with every thread, filters, and charts that all 
 
 ![The data room](docs/data.jpg)
 
+It also makes a vertical 9:16 video, just under a minute long, ready for your phone.
+
+![Frames from the video](docs/video.jpg)
+
 ## Make yours
 
 Paste this to your agent:
@@ -28,6 +32,8 @@ cd t3code-recap
 node bin/recap.mjs --open
 ```
 
+`--video` films it too, as a 1080 × 1920 MP4. That needs Chrome or Edge, and [ffmpeg](https://ffmpeg.org). The video is silent, so you can add a song where you post it.
+
 `--demo` shows a made-up year first. `--help` lists everything else.
 
 To keep it as a skill, clone it into your agent's skills folder, such as `~/.claude/skills/t3code-recap`.
@@ -36,7 +42,7 @@ To keep it as a skill, clone it into your agent's skills folder, such as `~/.cla
 
 It reads T3 Code's database on your computer, read-only, and writes one HTML file. No network, no accounts, no dependencies.
 
-That file shows your thread titles and costs. `--share` makes a second one without titles, project names or quotes.
+That file shows your thread titles and costs. `--share` makes a second one without titles, project names or quotes, and with `--video` a second video too. Post that one.
 
 ## About the numbers
 

@@ -43,7 +43,7 @@ export function buildRecap(raw, A, { tz, since, until, now, story = {}, share = 
 
   const out = {
     v: 1, name: share ? null : story.name ?? null, year: at(Math.min(q.last, until - 1)).day.slice(0, 4), tz, t0, made: now, from: D[0]?.d, to: D.at(-1)?.d, share, demo, source: version, ratesAsOf,
-    lines: share ? {} : story.lines ?? {}, skip: story.skip ?? [], persona: p,
+    lines: share ? {} : story.lines ?? {}, skip: story.skip ?? [], film: story.film ?? null, persona: p,
     totals: { ...q, first: rel(q.first), last: rel(q.last), peakAt: rel(q.peakAt), longestLit: q.longestLit?.map(rel) ?? null, lorenz: undefined, sinceInstall: undefined },
     nap: A.nap && { a: rel(A.nap.a), b: rel(A.nap.b), ms: A.nap.ms, done: A.nap.done },
     models: A.models.map((m) => ({ name: m.name, vendor: m.vendor, ms: m.ms, cost: m.cost, tokens: m.tokens, output: m.output, runs: m.runs, root: m.asRoot, sub: m.asSub, first: rel(m.first), last: rel(m.last) })),

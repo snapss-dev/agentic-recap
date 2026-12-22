@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { demoYear } from '../src/demo.mjs';
+import { inline } from '../src/render.mjs';
 import { build, range, midnight, Friendly } from '../src/run.mjs';
 
 const none = { usage: { agents: new Map(), sessions: new Map(), conversations: new Map() }, native: new Map() }, tz = 'America/New_York';
@@ -12,6 +13,8 @@ test('the page is one file with valid data and scripts', () => {
   const d = demoYear({ days: 60 }), { page } = make(d.raw, d); assert.ok(!/(?:src|href)="https?:|url\(https?:|fetch\(|XMLHttpRequest|sendBeacon/.test(page)); assert.ok(!/\{\{\w+\}\}/.test(page));
   const r = dataOf(page), n = r.T.title.length; for (const [k, v] of Object.entries(r.T)) assert.equal(v.length, n, k); assert.equal(r.W.t.length, r.totals.runs); new vm.Script(/<script>([\s\S]*)<\/script>/.exec(page)[1]);
 });
+
+test('the inline page never sizes itself by the window', () => { const d = demoYear({ days: 20 }), p = inline(make(d.raw, d).page), page = make(d.raw, d).page, font = (x) => /base64,([^)]+)/.exec(x)[1], css = p.slice(0, p.indexOf('</style>')).replace(font(p), ''); assert.equal(font(p), font(page)); assert.ok(!/\dvh\b|html,body\{margin:0;height|position:fixed;inset:0;overflow/.test(css)); assert.ok(p.includes('class="framed"') && css.includes('#story{position:relative;height:880px')); });
 
 test('a title cannot break out of the page', () => { const d = demoYear({ days: 30 }); d.raw.threads[0].title = '</script><img src=x onerror=alert(1)>'; const { page } = make(d.raw, d); assert.ok(!page.includes('</script><img')); assert.equal(dataOf(page).T.title[0], '</script><img src=x onerror=alert(1)>'); });
 

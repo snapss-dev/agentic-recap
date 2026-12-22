@@ -10,7 +10,7 @@ import { collectUsage, matchNative } from './native.mjs';
 import { loadRates } from './pricing.mjs';
 import { analyze, clock } from './analyze.mjs';
 import { buildRecap } from './story.mjs';
-import { render } from './render.mjs';
+import { render, inline } from './render.mjs';
 import { demoYear } from './demo.mjs';
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,7 +70,8 @@ export async function recap(o) {
   else { got = { ...(await read({ home: o.home, db: o.db, log })), now: Date.now() }; fs.writeFileSync(cache, JSON.stringify(got), { mode: 0o600 }); }
   const zone = o.demo ? got.tz : tz, when = o.demo ? { since: got.raw.threads[0].createdAt - 1, until: got.now + 1 } : range({ year: o.year, since: o.since, until: o.until, tz: zone, now: got.now });
   if (o.name) story = { ...story, name: o.name };
-  log('Counting'); const made = build({ ...got, ...when, tz: zone, story, share: o.share, demo: o.demo, log }), files = { page: path.join(out, 'recap.html'), facts: path.join(out, 'facts.md') };
-  fs.writeFileSync(files.page, made.page); fs.writeFileSync(files.facts, made.digest); if (made.sharePage) fs.writeFileSync((files.share = path.join(out, 'recap-share.html')), made.sharePage);
+  log('Counting'); const made = build({ ...got, ...when, tz: zone, story, share: o.share, demo: o.demo, log }), files = { page: path.join(out, 'recap.html'), inline: path.join(out, 'recap-inline.html'), facts: path.join(out, 'facts.md') };
+  fs.writeFileSync(files.page, made.page); fs.writeFileSync(files.inline, inline(made.page)); fs.writeFileSync(files.facts, made.digest); if (made.sharePage) fs.writeFileSync((files.share = path.join(out, 'recap-share.html')), made.sharePage);
+  if (o.video) { const { film } = await import('./film.mjs'); log('Filming'); files.video = await film(files.page, path.join(out, 'recap.mp4'), { log }); if (files.share) files.shareVideo = await film(files.share, path.join(out, 'recap-share.mp4'), { log }); }
   return { ...made, files, out, storyFile: path.join(out, 'story.json'), hasStory: !!story && !o.demo };
 }

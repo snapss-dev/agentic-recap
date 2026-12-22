@@ -3,7 +3,7 @@ const R = JSON.parse(document.getElementById('data').textContent), T = R.T, N = 
 const MODEL = ['#cc9014', '#1e9cf0', '#f1424e', '#967dfa', '#c4207e', '#f17411', '#24b1b8', '#8a90ab'];
 const DYED = ['#f5b124', '#38adf9', '#ff5663', '#ab95ff', '#e23a98', '#ff8a2b', '#33c8cf', '#a3a9c2']; // same yarn before the light hits it
 const slotOf = (m) => (m < 0 ? 7 : Math.min(7, m)), slotName = (s) => (s < 7 ? R.models[s]?.name : R.models.length > 8 ? 'Other' : R.models[7]?.name ?? 'Other');
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]still/.test(location.search); if (CALM) document.documentElement.classList.add('calm');
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]still/.test(location.search); const FILM = !!window.__film, asks = (t) => (FILM ? '' : ' ' + t), DPR = Math.min(FILM ? 3 : 2, devicePixelRatio || 1); if (FILM) document.documentElement.classList.add('film'); const FRAMED = document.documentElement.classList.contains('framed'), setHash = (h) => { try { history.replaceState(null, '', h); } catch {} }; if (CALM) document.documentElement.classList.add('calm');
 
 const W = (() => { let a = 0; return R.W.da.map((d, i) => ({ a: (a += d), b: a + R.W.d[i], t: R.W.t[i], m: R.W.m[i], s: R.W.s[i] })); })();
 const kidsOf = (() => { const k = Array.from({ length: N }, () => []); T.p.forEach((p, i) => p >= 0 && k[p].push(i)); return k; })();
@@ -38,7 +38,7 @@ const threadTip = (i, lead) => [lead ?? span(T.ms[i]), T.title[i], [slotName(slo
 // ---- yarn on a flat canvas ------------------------------------------------
 const mixHex = (h, to, k) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(h.slice(i, i + 2), 16), parseInt(to.slice(i, i + 2), 16), k)).toString(16).padStart(2, '0')).join('');
 const dark = (h, k = 0.35) => mixHex(h, '#0a0a1a', k), pale = (h, k = 0.3) => mixHex(h, '#ffffff', k);
-function fit(canvas, w, h) { const d = Math.min(2, devicePixelRatio || 1); if (w == null) { const r = canvas.getBoundingClientRect(); w = r.width; h = r.height; } canvas.width = Math.max(1, Math.round(w * d)); canvas.height = Math.max(1, Math.round(h * d)); const x = canvas.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.W = w; x.H = h; return x; }
+function fit(canvas, w, h) { const d = DPR; if (w == null) { const r = canvas.getBoundingClientRect(); w = r.width; h = r.height; } canvas.width = Math.max(1, Math.round(w * d)); canvas.height = Math.max(1, Math.round(h * d)); const x = canvas.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.W = w; x.H = h; return x; }
 function path(x, p) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); if (p.length === 2) x.lineTo(p[1][0], p[1][1]); else { for (let i = 1; i < p.length - 1; i++) x.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); x.lineTo(...p.at(-1)); } }
 function yarn(x, pts, w, color, { shadow = true, ply = true, cap = 'round' } = {}) {
   x.lineCap = cap; x.lineJoin = 'round';

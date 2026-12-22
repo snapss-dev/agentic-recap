@@ -32,7 +32,7 @@ const Stage = (() => {
   function go(n, { quick = false } = {}) {
     n = clamp(n, 0, list.length - 1); if (n === at) return; want = n; if (locked) return; const back = n < at, { h } = bounds(); tip();
     old?.root.remove(); old = cur; if (old) { old.leave?.(); for (const a of anims) if (a.owner === old) anims.delete(a); }
-    at = n; cur = make(list[n]); layout(cur); marks(); history.replaceState(null, '', location.pathname + location.search + '#' + list[n].id);
+    at = n; cur = make(list[n]); layout(cur); marks(); setHash('#' + list[n].id);
     const finish = () => { front = null; locked = false; old?.root.remove(); old = null; cur.root.style.clipPath = ''; needle.style.visibility = 'hidden'; wake(); if (want !== at) go(want); };
     if (!old || quick || CALM) { finish(); enter(cur); return; }
     locked = true; drawNeedle(cur); needle.style.visibility = 'visible'; let begun = false;
@@ -47,7 +47,7 @@ const Stage = (() => {
     }
     requestAnimationFrame(frame);
   }
-  function resize() { const { w, h } = bounds(); box.classList.toggle('wide', w > h * 1.02 && w >= 760); box.classList.toggle('tall', !(w > h * 1.02 && w >= 760)); cloth.size(w, h, Math.min(2, devicePixelRatio || 1)); if (cur) { layout(cur); cur.settle?.(); } wake(); }
+  function resize() { const { w, h } = bounds(); box.classList.toggle('wide', w > h * 1.02 && w >= 760); box.classList.toggle('tall', !(w > h * 1.02 && w >= 760)); cloth.size(w, h, DPR); if (cur) { layout(cur); cur.settle?.(); } wake(); }
   function start() {
     list = SLIDES.filter((s) => !R.skip.includes(s.id) && (!s.when || s.when())); seam.replaceChildren(...list.map((s, i) => el('button', { type: 'button', 'aria-label': s.name, onclick: () => go(i) })));
     $('next').onclick = () => go(want + 1); $('prev').onclick = () => go(want - 1); new ResizeObserver(resize).observe(box); resize();
@@ -55,7 +55,7 @@ const Stage = (() => {
     box.addEventListener('pointermove', move); box.addEventListener('pointerleave', () => { poke = [0, 0, 0]; cur?.hover?.(-1e4, -1e4); tip(); wake(); });
     let down = null; box.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; if (e.pointerType !== 'mouse') move(e); });
     box.addEventListener('pointerup', (e) => { if (!down) return; const dx = e.clientX - down[0], dy = e.clientY - down[1], quick = performance.now() - down[2] < 600; down = null; if (e.pointerType !== 'mouse' && quick && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6 && !cur?.def.drags) go(want + (dx < 0 ? 1 : -1)); else if (Math.hypot(dx, dy) < 6) { if (at === 0 && !e.target.closest('button')) go(1); else cur?.tap?.(e.clientX, e.clientY, e); } });
-    let rest = 0; box.addEventListener('wheel', (e) => { if (cur?.wheel?.(e)) return; const now = performance.now(); if (now - rest < 900 || Math.abs(e.deltaY) < 12) return; rest = now; go(want + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
+    let rest = 0; box.addEventListener('wheel', (e) => { if (FRAMED) return; if (cur?.wheel?.(e)) return; const now = performance.now(); if (now - rest < 900 || Math.abs(e.deltaY) < 12) return; rest = now; go(want + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
     addEventListener('keydown', (e) => { if (!open || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); go(want + 1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(want - 1); } else if (e.key === 'Home') go(0); else if (e.key === 'End') go(list.length - 1); });
     requestAnimationFrame(frame); go(Math.max(0, list.findIndex((s) => '#' + s.id === location.hash)), { quick: true });
   }
