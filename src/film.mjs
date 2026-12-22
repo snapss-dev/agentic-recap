@@ -89,7 +89,8 @@ export async function film(page, out, { log = () => {}, silent = false, workers 
     };
     const more = Array.from({ length: Math.min(workers, plan.length) - 1 }, async () => { const b = await open(exe); all.push(b); return work(b); }); await Promise.all([work(first), ...more]);
     const list = path.join(tmp, 'list.txt'); fs.writeFileSync(list, plan.map((_, i) => `file '${i}.mp4'`).join('\n'));
-    const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, ...sound, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-b:a', silent ? '64k' : '192k', '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(-400)}`);
+    // aac_pns swaps hiss for random noise, which now and then throws a sharp tick well over full scale. So it is off.
+    const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, ...sound, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', ...(silent ? ['-b:a', '64k'] : ['-b:a', '256k', '-aac_pns', '0']), '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(-400)}`);
     log(`  ${(plan.reduce((a, s) => a + s.frames, 0) / FPS).toFixed(1)}s of video in ${((Date.now() - began) / 1000).toFixed(0)}s, ${(fs.statSync(out).size / 1e6).toFixed(0)} MB`); return out;
   } finally { await Promise.all(all.map((b) => b.close())); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} } // a leftover temp file must not hide what went wrong
 }
