@@ -1,10 +1,10 @@
 {
-  "name": "t3code-recap",
-  "version": "1.0.0",
-  "description": "Your year in T3 Code, as an interactive recap. Reads your local T3 Code database, writes one HTML file, sends nothing anywhere.",
+  "name": "agentic-recap",
+  "version": "2.0.0",
+  "description": "Your year with coding agents, as an interactive recap and a vertical video. Reads the local history of T3 Code, Claude Code, Codex, Cursor, Antigravity and OpenCode, and sends nothing anywhere.",
   "type": "module",
   "bin": {
-    "t3code-recap": "bin/recap.mjs"
+    "agentic-recap": "bin/recap.mjs"
   },
   "scripts": {
     "recap": "node bin/recap.mjs",
@@ -16,7 +16,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/snapss-dev/t3code-recap.git"
+    "url": "git+https://github.com/snapss-dev/agentic-recap.git"
   },
   "files": [
     "bin",

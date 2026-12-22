@@ -5,16 +5,17 @@ To make someone's recap, follow `SKILL.md`. This file is for changing the tool.
 No dependencies, no build step. Node 22.13 or newer.
 
 ```
-npm test                        # about five seconds
+npm test                        # about ten seconds
 node bin/recap.mjs --demo --open
 ```
 
 | Where | What |
 |---|---|
 | `bin/recap.mjs` | command line |
-| `src/run.mjs` | the whole path, from data folder to files |
-| `src/extract.mjs`, `jobs.mjs`, `worker.mjs` | reads `statev2.sqlite` in parallel, read-only |
-| `src/legacy.mjs` | reads the older `state.sqlite` into the same shape |
+| `src/run.mjs` | the whole path, from the apps' data to files |
+| `src/sources/` | one reader per app; `index.mjs` lists them and joins the results, `common.mjs` has what they share |
+| `src/extract.mjs`, `jobs.mjs`, `worker.mjs` | T3 Code: reads `statev2.sqlite` in parallel, read-only |
+| `src/legacy.mjs` | T3 Code: reads the older `state.sqlite` into the same shape |
 | `src/native.mjs` | tokens of built-in subagents, from T3 Code's usage cache or the transcripts |
 | `src/pricing.mjs`, `data/rates.json` | list prices; T3 Code's own copy is preferred |
 | `src/analyze.mjs`, `stats.mjs` | all the counting. Pure functions |
@@ -26,12 +27,22 @@ node bin/recap.mjs --demo --open
 
 ## Rules
 
-- Open databases read-only. No network, ever, in the tool or the page.
+- Open everything read-only. The apps are running while you read. No network, ever, in the tool or the page.
 - Anything new that comes from titles, messages, paths or `story.json` must be left out when `share` is true. `test/page.test.mjs` checks this; extend it.
-- Nobody's real data in this repo. Tests and pictures use `src/demo.mjs`.
+- Nobody's real data in this repo. Tests and pictures use `src/demo.mjs` and `test/computer.mjs`. Tests set `RECAP_HOME`, so they never look at the computer they run on.
 - Every mark on a slide stands for something real. No decoration that looks like data.
 - Colours in `DYED` and `LIGHT` were checked for colour-blind readers. Keep a model on its own colour everywhere.
 - Look at your change with `--demo` at desktop and phone size, and with `?still`.
+
+## Adding an app
+
+Add `src/sources/<id>.mjs` and put it in `SOURCES` in `index.mjs`. It exports:
+
+- `id` and `name`.
+- `find()`: where the history is, or `null`. Use `HOME()` and `setting()` from `common.mjs`, never `os.homedir()` or `process.env`.
+- `read(found, { claimed, log })`: skip every session whose own id is in `claimed`, because T3 Code ran it. Fill a `book()` with `thread`, `run`, `usage`, `say`, `sub` and `count`, and return `B.raw`.
+
+`usage` takes tokens as `fresh`, `cached`, `write` and `output`, with thinking inside `output`. Check which of these an app adds together, and check that a reply is not written down twice. A thread that has lost its work gets `only: 'messages'` or `only: 'title'`; one that kept only a total gets `tokens`. Say with `log` what could not be read. Then write a small history for it in `test/computer.mjs`, give it a colour in `APP` in `web/slides.js`, and add it to the table in `README.md`.
 
 ## The video
 

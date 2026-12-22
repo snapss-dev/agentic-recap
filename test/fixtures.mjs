@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 't3code-recap-test-'));
+export const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-recap-test-'));
 const iso = (t) => (t == null ? null : new Date(t).toISOString()), J = JSON.stringify, P = 'orchestration_v2_projection_';
 const PROJECTS = 'create table projection_projects (project_id text primary key, title text not null, workspace_root text not null, created_at text not null, deleted_at text)';
 const inserter = (db) => (table, row) => { const k = Object.keys(row); db.prepare(`insert into ${table} (${k.join(',')}) values (${k.map(() => '?').join(',')})`).run(...Object.values(row)); };

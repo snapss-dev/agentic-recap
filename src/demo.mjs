@@ -78,6 +78,8 @@ export function demoYear({ seed = 11, year = 2026, scale = 1, tzOffset = 5, days
     for (const [day, h, len, title, p, text] of [[233, 23.2, 7.1, 'Import forty years of sightings', PROJECTS[4], 'Go through all forty years of the archive. Take the night'], [331, 21.5, 11.6, 'Fly the migration simulation', PROJECTS[4], 'run it until it converges'], [170, 22.6, 5.3, 'Timetable parser marathon', PROJECTS[1], 'parse every timetable, then check them all']]) { const a = start + day * DAY + h * HOUR, t = thread({ p, title, at: a, model: modelAt(day / 365), by: 'user' }), y = run(t, a + 900, len * HOUR, type(t, a, text)); y.status = 'completed'; delegate(t, y, p, pick(p.things), 6, 1, t, true); }
   }
   for (const list of [raw.threads, raw.runs, raw.turns, raw.subagents, raw.checkpoints, raw.errors, raw.messages.mine]) for (const x of list) for (const k in x) if (/^at$|At$/.test(k) && x[k] != null) x[k] = Math.round(x[k]);
+  // Like many people, Robin changed apps along the way.
+  const app = new Map(), move = rng(seed + 5); for (const t of raw.threads) if (!t.parentId) { const f = (t.createdAt - start) / (365 * DAY); app.set(t.id, f < 0.3 ? (move() < 0.72 ? 'cursor' : 'claude') : f < 0.52 ? (move() < 0.8 ? 'claude' : 'codex') : move() < 0.86 - Math.max(0, 0.66 - f) * 3 ? 't3' : move() < 0.7 ? 'codex' : 'claude'); } for (const t of raw.threads) t.app = app.get(t.rootId) ?? 't3';
   raw.threads.sort((a, b) => a.createdAt - b.createdAt); raw.messages.mine.sort((a, b) => a.at - b.at);
   return { raw, now, since: start, tz: 'America/New_York', story: { name: 'Robin', persona: {}, lines: {}, phrases: ['make it better', 'keep going', 'looks great, ship it', 'one more pass please', 'thanks! next one', 'feel like paper'] } };
 }

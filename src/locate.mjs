@@ -1,10 +1,10 @@
 // Finds the T3 Code data folder. Order: --home, T3CODE_HOME, ~/.t3
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { HOME, setting } from './sources/common.mjs';
 
 export function locate({ home, db } = {}) {
-  const base = home || process.env.T3CODE_HOME || path.join(os.homedir(), '.t3');
+  const base = home || setting('T3CODE_HOME') || path.join(HOME(), '.t3');
   const userdata = db ? path.dirname(path.resolve(db)) : fs.existsSync(path.join(base, 'userdata')) ? path.join(base, 'userdata') : base;
   const v2 = path.join(userdata, 'statev2.sqlite');
   const v1 = path.join(userdata, 'state.sqlite');

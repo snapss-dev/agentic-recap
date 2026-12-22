@@ -9,7 +9,7 @@ import { Friendly } from './run.mjs';
 
 const W = 432, H = 768, SCALE = 2.5, FPS = 30, LIMIT = 59500; // 1080 x 1920, and short enough for every app
 // Milliseconds on screen, needle included, in order.
-export const PLAN = { cover: 2600, threads: 3500, hours: 3500, loom: 4800, poms: 4300, long: 4000, clock: 4000, scarf: 3400, price: 4300, spools: 3800, quilt: 3400, map: 4300, patches: 3800, sampler: 5200, pins: 3900, knots: 3200, persona: 3700, sweater: 4300 };
+export const PLAN = { cover: 2600, threads: 3500, apps: 4200, hours: 3500, loom: 4800, poms: 4300, long: 4000, clock: 4000, scarf: 3400, price: 4300, spools: 3800, quilt: 3400, map: 4300, patches: 3800, sampler: 5200, pins: 3900, knots: 3200, persona: 3700, sweater: 4300 };
 const SPARE = ['knots', 'quilt', 'price', 'pins', 'scarf']; // the first to go when it would run too long
 
 export function schedule(ids, film) {
@@ -41,7 +41,7 @@ let calm = 0; // two quiet frames in a row look the same, so the second needs no
 window.__shot = (id, t, dt) => { __film.step(dt); let beat = false; if (Stage.current?.def.id === id && BEATS[id]) { BEATS[id](t, t - dt); beat = id === 'map'; } calm = !beat && __film.still && !Stage.busy ? calm + 1 : 0; return calm < 3; };`;
 
 async function open(exe) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't3code-recap-film-')), p = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--mute-audio', '--force-color-profile=srgb', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-recap-film-')), p = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--mute-audio', '--force-color-profile=srgb', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const gone = () => { try { p.kill(); } catch {} }; process.once('exit', gone);
   const url = await new Promise((ok, no) => { let b = ''; const t = setTimeout(() => no(new Friendly(`The browser did not start: ${exe}`)), 20000); p.stderr.on('data', (d) => { b += d; const m = /DevTools listening on (ws:\S+)/.exec(b); if (m) { clearTimeout(t); ok(m[1]); } }); p.once('error', no); p.once('exit', () => no(new Friendly(`The browser closed at once: ${exe}`))); });
   const tabs = await (await fetch(`http://${new URL(url).host}/json`)).json(), s = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl), wait = new Map(), errors = []; let n = 0, loaded; await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; });
@@ -63,7 +63,7 @@ export async function film(page, out, { log = () => {}, workers = Math.max(1, Ma
   const exe = findBrowser(), ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
   if (!exe) throw new Friendly('The video needs Chrome, Edge or Chromium. If yours lives somewhere unusual, set CHROME_PATH.');
   if (spawnSync(ffmpeg, ['-version'], { stdio: 'ignore' }).status !== 0) throw new Friendly('The video needs ffmpeg.\n  Windows: winget install Gyan.FFmpeg\n  Mac: brew install ffmpeg\n  Linux: your package manager has it');
-  const url = pathToFileURL(page).href, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 't3code-recap-video-')), began = Date.now(), dt = 1000 / FPS, all = [];
+  const url = pathToFileURL(page).href, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-recap-video-')), began = Date.now(), dt = 1000 / FPS, all = [];
   try {
     const first = await open(exe); all.push(first); await first.go(url); const [ids, wish] = await first.run('[Stage.list.map((s) => s.id), R.film]'), plan = schedule(ids, wish), queue = plan.map((s, i) => ({ ...s, i }));
     if (!plan.length) throw new Friendly('There is no slide to film.');
@@ -80,5 +80,5 @@ export async function film(page, out, { log = () => {}, workers = Math.max(1, Ma
     const list = path.join(tmp, 'list.txt'); fs.writeFileSync(list, plan.map((_, i) => `file '${i}.mp4'`).join('\n'));
     const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', out], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr.slice(-400)}`);
     log(`  ${(plan.reduce((a, s) => a + s.frames, 0) / FPS).toFixed(1)}s of video in ${((Date.now() - began) / 1000).toFixed(0)}s, ${(fs.statSync(out).size / 1e6).toFixed(0)} MB`); return out;
-  } finally { await Promise.all(all.map((b) => b.close())); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+  } finally { await Promise.all(all.map((b) => b.close())); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} } // a leftover temp file must not hide what went wrong
 }

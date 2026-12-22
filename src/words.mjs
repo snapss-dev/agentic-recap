@@ -1,7 +1,11 @@
 // How you talk to your agents: repeated phrases, manners, and quotes that are safe to show.
 const SECRET = /https?:\/\/|www\.|[\w.+-]+@[\w-]+\.\w+|\b(?:sk|pk|ghp|gho|xox|AIza|eyJ)[\w-]{8,}|\b0x[0-9a-f]{16,}|\b[A-Za-z0-9+/_-]{28,}\b|\b(?:password|passwort|api.?key|secret|token|seed phrase|private key)\b|[a-z]:\\|\\\\|~\/|\/(?:users|home)\/|\b\d{1,3}(?:\.\d{1,3}){3}\b|\+?\d[\d ()-]{8,}\d|<[a-z_-]+>|```/i;
 export const safe = (t) => !SECRET.test(t);
-const clean = (t) => t.replace(/!?\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+// Titles only have to keep real secrets out; "token page" is a fine title.
+const LEAK = /[\w.+-]+@[\w-]+\.\w+|\b(?:sk|pk|ghp|gho|xox|AIza|eyJ)[\w-]{8,}|\b0x[0-9a-f]{16,}|\b(?=[\w+/-]*\d)[A-Za-z0-9+/_-]{28,}\b|\b(?:password|passwort|seed phrase|private key)\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\+?\d[\d ()-]{8,}\d/i;
+export const titleSafe = (t) => !LEAK.test(t);
+const CODE = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
+const clean = (t) => t.replace(/!?\[[^\]]*\]\([^)]*\)|\[(?:pasted|image)\b[^\]]*\]/gi, ' ').replace(/&#x20;/gi, ' ').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, k) => CODE[k]).replace(/\s+/g, ' ').trim();
 const norm = (t) => clean(t).toLowerCase().replace(/[“”"]/g, '').replace(/[.!?,;:…]+$/g, '').trim();
 const FILLER = new Set('the a an of to in on for and or is it that this with be as at are was were do i you we my your can if so but not have has from all just there what how when they them its it\'s then'.split(' '));
 
@@ -9,7 +13,7 @@ export function words(mine) {
   const texts = mine.map((m) => clean(m.text)).filter(Boolean), typed = texts.filter((t) => t.length < 4000), whole = new Map(), grams = new Map();
   for (const t of typed) { const n = norm(t), c = n.split(' ').length; if (n && c <= 8 && n.length <= 60 && safe(t)) { const o = whole.get(n) ?? { n: 0, forms: new Map() }; o.n++; o.forms.set(t, (o.forms.get(t) ?? 0) + 1); whole.set(n, o); } }
   for (const t of typed) {
-    if (t.startsWith('/')) continue; const w = norm(t.slice(0, 1200)).split(/[^\p{L}\p{N}'’/-]+/u).filter(Boolean), seen = new Set();
+    if (t.startsWith('/')) continue; const w = norm(t.slice(0, 1200).replace(/\S*[\\/]\S*/g, ' . ')).split(/[^\p{L}\p{N}'’/-]+/u).filter(Boolean), seen = new Set();
     for (let k = 3; k <= 6; k++) for (let i = 0; i + k <= w.length; i++) { const g = w.slice(i, i + k); if (g.filter((x) => !FILLER.has(x)).length < 2 || FILLER.has(g[k - 1]) || /^(?:the|a|an|of|to|and|or|for|at|in|on|c|as)$/.test(g[0]) || g.some((x) => /\d|^users$|^desktop$/.test(x))) continue; seen.add(g.join(' ')); }
     for (const g of seen) grams.set(g, (grams.get(g) ?? 0) + 1);
   }

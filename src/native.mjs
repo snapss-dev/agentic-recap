@@ -2,8 +2,8 @@
 // T3 Code's database keeps tokens for main agents only, so these come from the usage cache it keeps
 // next to the database, else from the transcripts themselves.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { HOME, setting } from './sources/common.mjs';
 
 const add = (o, model, r) => {
   const t = (o.models[model] ??= { fresh: 0, cached: 0, write: 0, write1h: 0, output: 0, reasoning: 0, calls: 0 });
@@ -69,10 +69,10 @@ export function collectUsage({ userdata }) {
 }
 
 function claudeHomes(userdata) {
-  const homes = new Set([process.env.CLAUDE_CONFIG_DIR, path.join(os.homedir(), '.claude')].filter(Boolean));
+  const homes = new Set([setting('CLAUDE_CONFIG_DIR'), path.join(HOME(), '.claude')].filter(Boolean));
   try {
     const s = JSON.parse(fs.readFileSync(path.join(userdata, 'settings.json'), 'utf8'));
-    for (const i of Object.values(s.providerInstances ?? {})) { const h = i?.config?.homePath ?? i?.homePath; if (h) homes.add(h.replace(/^~/, os.homedir())); }
+    for (const i of Object.values(s.providerInstances ?? {})) { const h = i?.config?.homePath ?? i?.homePath; if (h) homes.add(h.replace(/^~/, HOME())); }
   } catch {}
   const real = new Set();
   for (const h of homes) try { real.add(fs.realpathSync(path.join(h, 'projects'))); } catch {}

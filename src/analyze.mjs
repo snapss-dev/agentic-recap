@@ -30,7 +30,7 @@ export function analyze(raw, { usage, native, rate, tz, since, until, now }) {
   const T = threads.map((t, i) => {
     const p = parentOf.get(t.id) ?? (t.relation === 'subagent' && index.has(t.parentId) ? t.parentId : null);
     return { i, id: t.id, title: (t.title ?? '').replace(/\s+/g, ' ').trim() || 'Untitled', project: t.projectId, createdAt: t.createdAt, by: t.createdBy, sub: t.relation === 'subagent', native: false,
-      parent: p != null ? index.get(p) : null, model: t.model, effort: t.effort, runs: 0, ms: 0, cost: 0, priced: false, missing: 0, out: 0, tokens: 0, first: Infinity, last: -Infinity, kids: [], fails: 0, messages: 0, items: 0 };
+      parent: p != null ? index.get(p) : null, model: t.model, effort: t.effort, runs: 0, ms: 0, cost: 0, priced: false, missing: 0, out: 0, tokens: 0, first: Infinity, last: -Infinity, kids: [], fails: 0, messages: 0, items: 0, app: t.app ?? 't3', only: t.only ?? null };
   });
   for (const t of T) if (t.parent != null && t.parent !== t.i) T[t.parent].kids.push(t.i); else t.parent = null;
 
@@ -59,7 +59,7 @@ export function analyze(raw, { usage, native, rate, tz, since, until, now }) {
     turnsWithUsage++; covered.add(u.providerThreadId);
     const id = (u.models?.length === 1 ? u.models[0] : null) ?? run?.model ?? u.models?.[0] ?? t?.model;
     // A main Claude agent keeps its prompt cache for an hour, a subagent for five minutes.
-    const c = charge(t, id, { fresh: Math.max(0, u.input - u.cached - u.cacheWrite), cached: u.cached, write: u.cacheWrite, output: u.output, reasoning: u.reasoning, calls: u.calls, write1hShare: /claude/i.test(id ?? '') && !(t?.sub && t.relation === 'native') ? 1 : 0 }, when);
+    const c = charge(t, id, { fresh: Math.max(0, u.input - u.cached - u.cacheWrite), cached: u.cached, write: u.cacheWrite, output: u.output, reasoning: u.reasoning, calls: u.calls, write1hShare: u.write1h != null ? (u.cacheWrite ? u.write1h / u.cacheWrite : 0) : /claude/i.test(id ?? '') && !(t?.sub && t.relation === 'native') ? 1 : 0 }, when);
     if (run) runCost.set(run.id, (runCost.get(run.id) ?? 0) + c);
   }
   // Older versions of T3 Code did not store tokens: fall back to the transcript totals of that session.
@@ -70,6 +70,8 @@ export function analyze(raw, { usage, native, rate, tz, since, until, now }) {
     for (const [id, x] of Object.entries(s.models)) charge(t, id, { ...x, write1hShare: x.write ? x.write1h / x.write : 0, calls: x.calls }, s.t0);
     t.missing = 0; fromTranscripts++;
   }
+  // Some apps keep only a total per thread. It counts as tokens, but cannot be priced: cached and fresh ones differ ten times over.
+  let unsplit = 0; for (const r of raw.threads) { const t = r.tokensOnly ? T[index.get(r.id)] : null; if (t && !t.tokens) { t.tokens = r.tokensOnly; t.missing++; unsplit += r.tokensOnly; model(t.model).tokens += r.tokensOnly; } }
 
   // ---- work: every stretch of time an agent was running ----------------------
   const W = [];
@@ -134,14 +136,14 @@ export function analyze(raw, { usage, native, rate, tz, since, until, now }) {
   const longestLit = lit.reduce((m, p) => (p[1] - p[0] > (m ? m[1] - m[0] : 0) ? p : m), null);
 
   const days = new Map();
-  const day = (d) => { let o = days.get(d); if (!o) days.set(d, (o = { d, threads: 0, roots: 0, messages: 0, words: 0, ms: 0, cost: 0, models: {}, projects: {}, peak: 0 })); return o; };
+  const day = (d) => { let o = days.get(d); if (!o) days.set(d, (o = { d, threads: 0, roots: 0, messages: 0, words: 0, ms: 0, cost: 0, models: {}, projects: {}, apps: {}, peak: 0 })); return o; };
   for (let t = firstAt; t <= lastAt + DAY; t += DAY / 2) if (at(t).day <= at(lastAt).day) day(at(t).day);
   for (const t of T) { const d = day(at(t.createdAt).day); d.threads++; if (!t.sub) d.roots++; }
   const hours = { you: Array(24).fill(0), agents: Array(24).fill(0), youWeek: Array.from({ length: 7 }, () => Array(24).fill(0)), agentsWeek: Array.from({ length: 7 }, () => Array(24).fill(0)) };
-  for (const m of mine) { const c = at(m.at), d = day(c.day); d.messages++; d.words += m.words; hours.you[c.hour]++; hours.youWeek[c.wd][c.hour]++; }
+  for (const m of mine) { const c = at(m.at), d = day(c.day); d.messages++; d.words += m.words; if (m.t != null) (d.apps[T[m.t].app] ??= { ms: 0, msg: 0 }).msg++; hours.you[c.hour]++; hours.youWeek[c.wd][c.hour]++; }
   for (const [a, b, w] of parts) for (let t = a; t < b;) {
     const next = Math.min(b, (Math.floor(t / 9e5) + 1) * 9e5), c = at(t), d = day(c.day), ms = next - t;
-    d.ms += ms; d.models[w.m.key] = (d.models[w.m.key] ?? 0) + ms; const p = T[w.t].project; d.projects[p] = (d.projects[p] ?? 0) + ms;
+    d.ms += ms; d.models[w.m.key] = (d.models[w.m.key] ?? 0) + ms; const p = T[w.t].project; d.projects[p] = (d.projects[p] ?? 0) + ms; const app = T[w.t].app; (d.apps[app] ??= { ms: 0, msg: 0 }).ms += ms;
     hours.agents[c.hour] += ms; hours.agentsWeek[c.wd][c.hour] += ms; t = next;
   }
   for (const [d, c] of dayMoney) day(d).cost += c;
@@ -180,17 +182,20 @@ export function analyze(raw, { usage, native, rate, tz, since, until, now }) {
   const P = new Map(raw.projects.map((p) => [p.id, { id: p.id, title: p.title, threads: 0, roots: 0, ms: 0, cost: 0, messages: 0, first: Infinity, last: -Infinity }]));
   for (const t of T) { let p = P.get(t.project); if (!p) P.set(t.project, (p = { id: t.project, title: 'Unknown', threads: 0, roots: 0, ms: 0, cost: 0, messages: 0, first: Infinity, last: -Infinity })); p.threads++; if (!t.sub) p.roots++; p.ms += t.ms; p.cost += t.cost; p.messages += t.messages; p.first = Math.min(p.first, t.createdAt); p.last = Math.max(p.last, t.last === -Infinity ? t.createdAt : t.last); }
 
+  // ---- apps: where the work happened
+  const apps = new Map(); for (const t of T) { let a = apps.get(t.app); if (!a) apps.set(t.app, (a = { id: t.app, threads: 0, yours: 0, ms: 0, cost: 0, messages: 0, tokens: 0, first: Infinity, last: -Infinity, only: 0 })); a.threads++; if (!t.sub && t.by === 'user') a.yours++; a.ms += t.ms; a.cost += t.cost; a.tokens += t.tokens; a.messages += t.messages; a.first = Math.min(a.first, t.createdAt); a.last = Math.max(a.last, Number.isFinite(t.last) ? t.last : t.createdAt); if (t.only) a.only++; }
+
   const kinds = {}; for (const t of T) for (const k in t.kinds ?? {}) kinds[k] = (kinds[k] ?? 0) + t.kinds[k];
   const errors = {}; for (const e of raw.errors ?? []) if (inside(e.at)) errors[e.kind ?? 'unknown'] = (errors[e.kind ?? 'unknown'] ?? 0) + 1;
   const models = [...M.values()].filter((m) => m.runs || m.cost || m.tokens).sort((a, b) => b.ms - a.ms);
   const roots = T.filter((t) => !t.sub), subs = T.filter((t) => t.sub && !t.flow), costs = T.map((t) => t.cost).filter((x) => x > 0);
 
   return {
-    T, W, S, D, hours, models, projects: [...P.values()].filter((p) => p.threads).sort((a, b) => b.ms - a.ms), mine, asked, away, nap, flow, survival,
+    T, W, S, D, hours, models, projects: [...P.values()].filter((p) => p.threads).sort((a, b) => b.ms - a.ms), mine, asked, away, nap, flow, survival, apps: [...apps.values()].sort((a, b) => b.ms - a.ms || b.messages - a.messages),
     totals: {
       threads: T.length, roots: roots.length, yours: roots.filter((t) => t.by === 'user').length, subagents: subs.length, delegations: S.filter((s) => !s.flow).length,
       runs: W.length, ms: sum(W.map((w) => w.ms)), busy: flow.busy, first: firstAt, last: lastAt, messages: mine.length, words: sum(mine.map((m) => m.words)), attachments: sum(mine.map((m) => m.attachments)), mobile: mine.filter((m) => m.source === 'mobile').length,
-      briefs: raw.messages.agent, tokens, money, unpriced: Object.fromEntries(unpriced), kinds, errors, handoffs: raw.extras?.handoffs ?? 0, activeDays: D.filter((d) => d.messages || d.roots).length, streak: bestStreak, streakEnd, peak: flow.peak, peakAt: flow.peakAt, longestLit,
+      briefs: raw.messages.agent, tokens, unsplit, silent: T.filter((t) => t.only).length, money, unpriced: Object.fromEntries(unpriced), kinds, errors, handoffs: raw.extras?.handoffs ?? 0, activeDays: D.filter((d) => d.messages || d.roots).length, streak: bestStreak, streakEnd, peak: flow.peak, peakAt: flow.peakAt, longestLit,
       awayMs: sum(away.map((g) => g.ms)), reply: { median: quantile(asc(replies), 0.5), p90: quantile(asc(replies), 0.9), n: replies.length, steers, answered }, maxDepth: Math.max(0, ...roots.map((t) => t.depth)),
       gini: gini(costs), top1: topShare(costs, Math.max(1, Math.round(costs.length / 100))), top1n: Math.max(1, Math.round(costs.length / 100)), lorenz: lorenz(costs), promptWork: correlate(asked.map((a) => [a.words, a.ms])),
       task: { median: quantile(taskMs, 0.5), p90: quantile(taskMs, 0.9), p99: quantile(taskMs, 0.99), n: taskMs.length },

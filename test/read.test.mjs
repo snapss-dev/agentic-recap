@@ -7,6 +7,7 @@ import { demoYear } from '../src/demo.mjs';
 import { extractV2 } from '../src/extract.mjs';
 import { read, build, recap, Friendly } from '../src/run.mjs';
 
+process.env.RECAP_HOME = tmp(); // never look at the computer the tests run on
 const tz = 'America/New_York', none = { usage: { agents: new Map(), sessions: new Map(), conversations: new Map() }, native: new Map() };
 
 test('a current database reads back as the year that was written', async () => {

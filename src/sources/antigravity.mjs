@@ -1,0 +1,29 @@
+// Antigravity: one small database per conversation with protobuf inside. Older conversations are encrypted; those keep a title and a date.
+import fs from 'node:fs';
+import path from 'node:path';
+import { HOME, book, real, time, titleOf } from './common.mjs';
+import { openReadOnly } from '../db.mjs';
+
+export const id = 'antigravity', name = 'Antigravity';
+export function find() { const g = path.join(HOME(), '.gemini'), dirs = [...new Set(['antigravity', 'antigravity-cli', 'antigravity-ide'].map((d) => real(path.join(g, d))).filter(Boolean))].filter((d) => fs.existsSync(path.join(d, 'conversations')) || fs.existsSync(path.join(d, 'conversation_summaries.db'))); return dirs.length ? { dirs } : null; }
+
+// Just enough protobuf: numbers and byte strings by field number.
+export function proto(b) { const out = {}; let i = 0; const v = () => { let r = 0n, s = 0n; for (;;) { if (i >= b.length) throw new Error('short'); const x = b[i++]; r |= BigInt(x & 127) << s; if (x < 128) return Number(r); s += 7n; } }; while (i < b.length) { const t = v(), n = Math.floor(t / 8), w = t & 7; let x; if (w === 0) x = v(); else if (w === 2) { const L = v(); if (i + L > b.length) throw new Error('short'); x = b.subarray(i, i + L); i += L; } else if (w === 5) { x = null; i += 4; } else if (w === 1) { x = null; i += 8; } else throw new Error('wire'); (out[n] ??= []).push(x); } return out; }
+const at = (o, ...p) => { try { let x = o; for (const n of p) { x = Buffer.isBuffer(x) || x instanceof Uint8Array ? proto(x) : x; x = x[n]?.[0]; } return x ?? null; } catch { return null; } }, stamp = (o, ...p) => { const s = at(o, ...p, 1); return s > 1e9 ? s * 1000 + Math.round((at(o, ...p, 2) ?? 0) / 1e6) : null; };
+const KIND = { 14: 'user_message', 15: 'assistant_message' }; // the rest are tools
+
+export async function read(found, { claimed = new Set(), log = () => {} } = {}) {
+  const B = book(id, 'antigravity'), about = new Map(), done = new Set(); let sealed = 0;
+  for (const d of found.dirs) { const f = path.join(d, 'conversation_summaries.db'); if (!fs.existsSync(f)) continue; let db; try { db = await openReadOnly(f); if (!db.has('conversation_summaries')) continue; const c = db.columns('conversation_summaries'), col = (n) => (c.has(n) ? n : `null ${n}`); for (const r of db.all(`select conversation_id id, title, last_modified_time e, ${col('last_user_input_time')}, ${col('workspace_uris')}, ${col('parent_conversation_id')}, ${col('step_count')} from conversation_summaries`)) { const uri = /file:\/\/[^"\],\s]+/.exec(r.workspace_uris ?? '')?.[0]; let cwd = null; try { cwd = decodeURIComponent(new URL(uri).pathname).replace(/^\/([a-z]:)/i, '$1'); } catch {} if (!about.has(r.id)) about.set(r.id, { title: r.title, end: time(r.e), asked: time(r.last_user_input_time), cwd, parent: r.parent_conversation_id || null, steps: r.step_count }); } } catch {} finally { db?.close(); } }
+  for (const d of found.dirs) { const dir = path.join(d, 'conversations'); let l = []; try { l = fs.readdirSync(dir).filter((f) => f.endsWith('.db')); } catch {}
+    for (const f of l) { const cid = f.slice(0, -3), s = about.get(cid); if (claimed.has(cid) || done.has(cid)) continue; let db; try {
+      db = await openReadOnly(path.join(dir, f)); if (!db.has('steps')) continue; const steps = db.all('select idx i, step_type t, metadata m, case when step_type=14 then step_payload end p from steps order by idx').map((r) => ({ t: r.t, a: stamp(Buffer.from(r.m ?? []), 1), b: stamp(Buffer.from(r.m ?? []), 8) ?? stamp(Buffer.from(r.m ?? []), 7), p: r.p && Buffer.from(r.p) })).filter((x) => x.a); if (!steps.length) continue; done.add(cid);
+      const gens = db.has('gen_metadata') ? db.all('select data x from gen_metadata order by idx').map((r) => { const g = Buffer.from(r.x), u = at(g, 1, 4); return u && { model: at(g, 1, 19)?.toString() ?? null, fresh: at(u, 2) ?? 0, cached: at(u, 5) ?? 0, write: 0, output: at(u, 3) ?? 0, reasoning: at(u, 9) ?? 0 }; }).filter(Boolean) : [], model = gens.find((g) => g.model)?.model ?? null;
+      const talk = steps.filter((x) => x.t === 14).map((x) => ({ at: x.a, text: (at(x.p, 19, 2) ?? Buffer.alloc(0)).toString('utf8').replace(/<ADDITIONAL_METADATA>[\s\S]*$/, '').replace(/<\/?USER_REQUEST>/g, '').trim() })), t = B.thread({ id: cid, title: titleOf(s?.title || talk[0]?.text), cwd: s?.cwd, at: steps[0].a, end: s?.end ?? steps.at(-1).a, model }); let run = null; const runs = [];
+      const shut = () => { if (run && run.b > run.a) runs.push(B.run(t, { a: run.a, b: run.b, model, message: run.msg, times: run.times })); run = null; };
+      for (const x of steps) { B.count(t, { [KIND[x.t] ?? 'dynamic_tool']: 1 }); if (x.t === 14) { shut(); const m = talk.find((q) => q.at === x.a); run = { a: x.a, b: x.a, times: [], msg: m?.text ? B.say(t, { id: `${cid}:${x.a}`, at: x.a, text: m.text }) : null }; } else { run ??= { a: x.a, b: x.a, times: [], msg: null }; run.b = Math.max(run.b, x.b ?? x.a); run.times.push(run.b); } } shut();
+      const sums = new Map(); for (const g of gens) { const o = sums.get(g.model) ?? { model: g.model, fresh: 0, cached: 0, write: 0, output: 0, reasoning: 0, calls: 0 }; for (const k of ['fresh', 'cached', 'output', 'reasoning']) o[k] += g[k]; o.calls++; sums.set(g.model, o); } for (const u of sums.values()) B.usage(t, runs.length === 1 ? runs[0] : null, u.model, { ...u, at: steps[0].a });
+    } catch (e) { log(`  could not read an Antigravity conversation: ${e.message}`); } finally { db?.close(); } } }
+  for (const [cid, s] of about) if (!done.has(cid) && !claimed.has(cid) && s.steps > 0 && (s.asked ?? s.end)) { B.thread({ id: cid, title: titleOf(s.title), cwd: s.cwd, at: s.asked ?? s.end, end: s.end, only: 'title' }); sealed++; }
+  if (sealed) log(`  ${sealed} older conversations are encrypted, so only their titles and dates are here`); return B.raw;
+}
