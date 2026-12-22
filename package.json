@@ -1,0 +1,29 @@
+{
+  "name": "t3code-recap",
+  "version": "1.0.0",
+  "description": "Your year in T3 Code, as an interactive recap. Reads your local T3 Code database, writes one HTML file, sends nothing anywhere.",
+  "type": "module",
+  "bin": {
+    "t3code-recap": "bin/recap.mjs"
+  },
+  "scripts": {
+    "recap": "node bin/recap.mjs",
+    "test": "node --test --test-concurrency=4"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/snapss-dev/t3code-recap.git"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "data/rates.json",
+    "SKILL.md",
+    "AGENTS.md"
+  ]
+}
